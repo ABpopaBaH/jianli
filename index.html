@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>王艺颖的数字空间</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Fira+Code:wght@400&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Serif SC', serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        .code-font { font-family: 'Fira Code', monospace; }
+        
+        .bubble {
+            max-width: 85%;
+            opacity: 0;
+            transform: translateY(10px);
+            animation: fadeIn 0.4s ease forwards;
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            background: #94a3b8;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        .option-btn {
+            transition: all 0.2s;
+            border: 1px solid #e2e8f0;
+        }
+        .option-btn:hover {
+            background-color: #f1f5f9;
+            border-color: #3b82f6;
+            color: #3b82f6;
+        }
+
+        #chat-container::-webkit-scrollbar { display: none; }
+        #chat-container { -ms-overflow-style: none; scrollbar-width: none; }
+
+        #password-overlay {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+        }
+
+        .unlock-animation {
+            animation: pulse-green 2s infinite;
+        }
+        @keyframes pulse-green {
+            0% { border-color: #e2e8f0; }
+            50% { border-color: #10b981; box-shadow: 0 0 10px rgba(16, 185, 129, 0.2); }
+            100% { border-color: #e2e8f0; }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen bg-slate-100 p-4 relative">
+
+    <!-- 密码保护界面 -->
+    <div id="password-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-6 text-slate-400">
+            <i data-lucide="lock" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-2xl font-bold mb-2">私密简历空间</h2>
+        <p class="text-slate-500 mb-8 max-w-xs">请输入访问密码以解锁艺颖的详细个人信息</p>
+        <div class="relative w-full max-w-xs">
+            <input type="password" id="pw-input" placeholder="输入访问密码" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-center tracking-widest uppercase">
+            <button onclick="checkPassword()" class="mt-4 w-full bg-slate-900 text-white py-3 rounded-xl font-bold hover:bg-blue-600 transition-colors">验证解锁</button>
+        </div>
+        <p id="pw-error" class="mt-4 text-red-500 text-sm hidden">密码错误，请重试</p>
+    </div>
+
+    <!-- 主容器 -->
+    <div id="main-content" class="w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col h-[90vh] hidden">
+        
+        <!-- 顶栏 -->
+        <div class="px-6 py-4 border-b bg-white flex justify-between items-center z-10">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-sky-400 to-blue-500 flex items-center justify-center text-white overflow-hidden">
+                    <i data-lucide="user" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg">王艺颖</h1>
+                    <div class="flex items-center gap-1.5 text-xs text-blue-500">
+                        <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+                        正在与你交谈
+                    </div>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-xs text-slate-400 code-font">Language: RU / EN / ZH</div>
+                <div id="interaction-status" class="text-xs text-slate-400 code-font">Syncing...</div>
+            </div>
+        </div>
+
+        <!-- 对话展示区 -->
+        <div id="chat-container" class="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-50/50">
+        </div>
+
+        <!-- 选项交互区 -->
+        <div class="p-6 border-t bg-white">
+            <div id="options-grid" class="flex flex-wrap gap-2">
+            </div>
+            
+            <div class="mt-6 flex items-center justify-between text-[10px] text-slate-400 code-font uppercase tracking-widest">
+                <span>Connecting Language with Data</span>
+                <span>Created by Yiying</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let interactionCount = 0;
+        let homepageUnlocked = false;
+
+        const resumeData = {
+            start: {
+                text: "你好，我是王艺颖。很高兴在这里遇见你。我是个热爱语言学与人工智能的学习者，你想先了解哪方面的我？",
+                options: [
+                    { label: "看看你的学业成绩", next: "edu" },
+                    { label: "聊聊你的项目经历", next: "projects" },
+                    { label: "看看你擅长的技术", next: "skills" },
+                    { label: "了解一下你的勋章", next: "awards" }
+                ]
+            },
+            edu: {
+                text: "我在东北林业大学主修俄语，GPA为3.99/5 。考研初试成绩为395分。已获取俄语专八证书，去俄罗斯乌拉尔国立林业大学交换过。为了在数据科学领域更进一步，我还学习了斯坦福的 Python 编程课程Code In Place。",
+                options: [
+                    { label: "聊聊你的项目经历", next: "projects" },
+                    { label: "看看你擅长的技术", next: "skills" },
+                    { label: "回主页看看", next: "start" }
+                ]
+            },
+            projects: {
+                text: "我非常关注人机合作的知识生产模式。我主持过省级的创新创业项目，专门研究过 YandexGPT2 在俄语学习中的应用；还参与过西伯利亚大学的数字人文项目，为吉尔吉斯斯坦学生开发过择校机器人。",
+                options: [
+                    { label: "看看你擅长的技术", next: "skills" },
+                    { label: "了解一下你的勋章", next: "awards" },
+                    { label: "回主页看看", next: "start" }
+                ]
+            },
+            skills: {
+                text: "我喜欢 Vibe Coding 这种高效的节奏。我能熟练运用 Claude Code 等 AI 智能体来构建自动化工作流，处理多语种语料的清洗和对齐。除此之外，我长跑、写文章、摄影、剪辑也都还不错。",
+                options: [
+                    { label: "看看你的学业成绩", next: "edu" },
+                    { label: "聊聊你的项目经历", next: "projects" },
+                    { label: "回主页看看", next: "start" }
+                ]
+            },
+            awards: {
+                text: "我是校优秀毕业生，拿过特等奖学金、外语之星，还有全国英语口语大赛的一等奖。对我来说，这些荣誉是过去努力的印记，也是未来继续跨界探索的动力。",
+                options: [
+                    { label: "看看你的学业成绩", next: "edu" },
+                    { label: "看看你擅长的技术", next: "skills" },
+                    { label: "回主页看看", next: "start" }
+                ]
+            }
+        };
+
+        const chatContainer = document.getElementById('chat-container');
+        const optionsGrid = document.getElementById('options-grid');
+        const overlay = document.getElementById('password-overlay');
+        const mainContent = document.getElementById('main-content');
+        const pwInput = document.getElementById('pw-input');
+        const pwError = document.getElementById('pw-error');
+        const statusEl = document.getElementById('interaction-status');
+
+        function checkPassword() {
+            if (pwInput.value.toUpperCase() === 'BISU') {
+                overlay.style.display = 'none';
+                mainContent.classList.remove('hidden');
+                lucide.createIcons();
+                initChat();
+            } else {
+                pwError.classList.remove('hidden');
+                pwInput.value = '';
+                pwInput.focus();
+            }
+        }
+
+        pwInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') checkPassword();
+        });
+
+        function addMessage(text, isUser = false) {
+            const wrapper = document.createElement('div');
+            wrapper.className = isUser ? 'flex justify-end' : 'flex justify-start';
+            
+            const bubble = document.createElement('div');
+            bubble.className = `bubble p-4 rounded-2xl shadow-sm border ${
+                isUser 
+                ? 'bg-slate-800 text-white rounded-tr-none border-transparent' 
+                : 'bg-white text-slate-800 rounded-tl-none border-slate-100'
+            }`;
+            
+            bubble.innerHTML = `<p class="leading-relaxed">${text}</p>`;
+            wrapper.appendChild(bubble);
+            chatContainer.appendChild(wrapper);
+            
+            chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+        }
+
+        function showTypingEffect(callback) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex justify-start items-center gap-1 p-4 bg-white/50 rounded-2xl w-20 mb-4';
+            wrapper.id = 'typing-indicator';
+            wrapper.innerHTML = `
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            `;
+            chatContainer.appendChild(wrapper);
+            chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+
+            setTimeout(() => {
+                const indicator = document.getElementById('typing-indicator');
+                if (indicator) {
+                    chatContainer.removeChild(indicator);
+                }
+                callback();
+            }, 600);
+        }
+
+        function renderOptions(key) {
+            optionsGrid.innerHTML = '';
+            const data = resumeData[key];
+            
+            data.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn px-4 py-2 bg-white rounded-full text-sm font-medium shadow-sm';
+                btn.innerText = opt.label;
+                btn.onclick = () => {
+                    handleInteraction(opt);
+                };
+                optionsGrid.appendChild(btn);
+            });
+        }
+
+        function handleInteraction(opt) {
+            interactionCount++;
+            statusEl.innerText = `Interactions: ${interactionCount}`;
+            
+            addMessage(opt.label, true);
+            showTypingEffect(() => {
+                addMessage(resumeData[opt.next].text);
+                
+                if (interactionCount === 5 && !homepageUnlocked) {
+                    setTimeout(() => {
+                        unlockHomepage();
+                    }, 800);
+                }
+                
+                renderOptions(opt.next);
+            });
+        }
+
+        function unlockHomepage() {
+            homepageUnlocked = true;
+            showTypingEffect(() => {
+                addMessage("既然我们已经聊了这么久，说明你真的对我很好奇。我也该把我的个人主页告诉你了，欢迎去那里看看更完整的我：");
+                
+                const linkBtn = document.createElement('a');
+                linkBtn.href = "http://1ying.wang";
+                linkBtn.target = "_blank";
+                linkBtn.className = "bubble mt-2 inline-flex items-center gap-2 p-4 bg-green-50 text-green-700 rounded-2xl shadow-sm border border-green-200 hover:bg-green-100 transition-colors";
+                linkBtn.innerHTML = `<i data-lucide="external-link" class="w-4 h-4"></i> 1ying.wang`;
+                
+                chatContainer.appendChild(linkBtn);
+                lucide.createIcons();
+                chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+            });
+        }
+
+        function initChat() {
+            statusEl.innerText = `Interactions: 0`;
+            showTypingEffect(() => {
+                addMessage(resumeData.start.text);
+                renderOptions('start');
+            });
+        }
+
+        window.onload = () => {
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
